@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel de Custos e Manutenção de Frota</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --azul: #1F4E79;
+      --azul-claro: #6FA8DC;
+      --laranja: #E07A1F;
+      --texto: #1d2733;
+      --suave: #5b6675;
+      --linha: #e3e7ec;
+      --fundo: #f5f7fa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Inter", system-ui, sans-serif;
+      color: var(--texto);
+      background: var(--fundo);
+      line-height: 1.5;
+    }
+    header {
+      background: var(--azul);
+      color: #fff;
+      padding: 40px 24px 32px;
+    }
+    .conteudo { max-width: 1120px; margin: 0 auto; }
+    header h1 { font-size: 1.9rem; font-weight: 700; }
+    header p { opacity: 0.85; max-width: 760px; margin-top: 8px; }
+    main { padding: 24px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-top: -48px;
+    }
+    .kpi, .cartao {
+      background: #fff;
+      border: 1px solid var(--linha);
+      border-radius: 10px;
+    }
+    .kpi { padding: 18px 20px; }
+    .kpi span { color: var(--suave); font-size: 0.85rem; }
+    .kpi strong { display: block; font-size: 1.6rem; margin-top: 4px; }
+    .kpi small { color: var(--suave); font-size: 0.8rem; }
+    .kpi.alerta strong { color: var(--laranja); }
+    section { margin-top: 32px; }
+    section > h2 { font-size: 1.25rem; margin-bottom: 4px; }
+    section > p.sub { color: var(--suave); margin-bottom: 16px; max-width: 820px; }
+    .cartao { padding: 20px; }
+    .grade-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 16px;
+    }
+    .cartao h3 { font-size: 1rem; margin-bottom: 12px; }
+    .grafico { position: relative; height: 320px; }
+    .grafico.alto { height: 440px; }
+    .destaque {
+      background: #fff7ef;
+      border-left: 4px solid var(--laranja);
+      padding: 14px 18px;
+      border-radius: 6px;
+      margin-top: 16px;
+    }
+    .cenarios { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .cenario h3 { display: flex; justify-content: space-between; align-items: center; }
+    .selo {
+      font-size: 0.75rem; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+    }
+    .selo.sim { background: #e3f1e6; color: #22663a; }
+    .selo.nao { background: #fdeede; color: #9a4a08; }
+    .cenario dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; }
+    .cenario dt { color: var(--suave); }
+    .cenario dd { font-weight: 600; text-align: right; }
+    .cenario p { margin-top: 12px; color: var(--suave); font-size: 0.92rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--linha); text-align: left; }
+    th { color: var(--suave); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.02em; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .tabela-rolagem { overflow-x: auto; }
+    ol.recomendacoes { padding-left: 20px; }
+    ol.recomendacoes li { margin-bottom: 10px; }
+    footer { color: var(--suave); font-size: 0.85rem; padding: 32px 24px 48px; }
+    footer a { color: var(--azul); }
+    @media (max-width: 520px) {
+      .grade-2 { grid-template-columns: 1fr; }
+      header h1 { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="conteudo">
+      <h1>Painel de Custos e Manutenção de Frota</h1>
+      <p>600 veículos em contrato com 5 clientes corporativos, em Fortaleza, São Paulo e Recife, de jan/2024 a dez/2025.
+         Onde a frota gasta, quais oficinas atrasam e quais veículos já valeria trocar.</p>
+    </div>
+  </header>
+
+  <main class="conteudo">
+    <div class="kpis" id="kpis"></div>
+
+    <section>
+      <h2>1. Onde a frota gasta dinheiro?</h2>
+      <p class="sub">O combustível responde por cerca de 4 de cada 5 reais. Na manutenção, as corretivas pesam mais que as preventivas.</p>
+      <div class="grade-2">
+        <div class="cartao">
+          <h3>Custo mensal (R$ mil)</h3>
+          <div class="grafico"><canvas id="gCustoMensal"></canvas></div>
+        </div>
+        <div class="cartao">
+          <h3>Custo por km, por categoria de veículo (R$)</h3>
+          <div class="grafico"><canvas id="gCategoria"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>2. Quais oficinas mais estouram o SLA?</h2>
+      <p class="sub">SLA de 24h para preventivas e 48h para corretivas. Em laranja, as oficinas abaixo de <span id="limite"></span>% de pontualidade.</p>
+      <div class="grade-2">
+        <div class="cartao">
+          <h3>% de serviços entregues no prazo</h3>
+          <div class="grafico alto"><canvas id="gSla"></canvas></div>
+        </div>
+        <div class="cartao">
+          <h3>Atrasos por semana</h3>
+          <div class="grafico alto"><canvas id="gAtrasos"></canvas></div>
+        </div>
+      </div>
+      <div class="destaque" id="achadoSla"></div>
+    </section>
+
+    <section>
+      <h2>Simulação: trocar as oficinas que mais atrasam compensa?</h2>
+      <p class="sub">Os serviços das oficinas abaixo do limite iriam para as duas mais pontuais da mesma cidade, com o preço e a pontualidade que elas já praticam hoje.</p>
+      <div class="cenarios" id="cenarios"></div>
+    </section>
+
+    <section>
+      <h2>3. A partir de que idade o veículo fica caro?</h2>
+      <p class="sub" id="subIdade"></p>
+      <div class="grade-2">
+        <div class="cartao" style="grid-column:1/-1">
+          <h3>Manutenção por km, pela idade do veículo (R$)</h3>
+          <div class="grafico"><canvas id="gIdade"></canvas></div>
+        </div>
+        <div class="cartao" style="grid-column:1/-1">
+          <h3>Candidatos à renovação <small style="color:var(--suave);font-weight:400">(manutenção por km acima do dobro da média da categoria)</small></h3>
+          <div class="tabela-rolagem" style="max-height:300px;overflow-y:auto">
+            <table id="tRenovacao"></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>4. Qual contrato custa mais para operar?</h2>
+      <p class="sub">Clientes que rodam pouco diluem menos o custo fixo de manutenção, e o custo por km sobe.</p>
+      <div class="cartao tabela-rolagem"><table id="tClientes"></table></div>
+    </section>
+
+    <section>
+      <h2>Recomendações</h2>
+      <div class="cartao">
+        <ol class="recomendacoes" id="recomendacoes"></ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="conteudo">
+    Dados simulados para fins de estudo; clientes e oficinas são fictícios.
+    Código, consultas SQL e análise completa no
+    <a href="https://github.com/Naibalreira/frota-custos-manutencao">GitHub</a>.
+    Projeto de <a href="https://www.linkedin.com/in/naiara-soares-60a165330">Naiara Soares</a>.
+  </footer>
+
+  <script src="dados.js"></script>
+  <script>
+    const P = window.PAINEL;
+    const COR = { azul: "#1F4E79", azulClaro: "#6FA8DC", laranja: "#E07A1F", cinza: "#9aa3ad" };
+
+    const num = (v, casas = 0) =>
+      v.toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+    const reais = (v, casas = 0) => "R$ " + num(v, casas);
+    const milhoes = (v) => "R$ " + num(v / 1e6, 1) + " mi";
+
+    Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+    Chart.defaults.color = "#5b6675";
+    Chart.defaults.plugins.legend.labels.boxWidth = 12;
+
+    // KPIs -------------------------------------------------------------------
+    const vg = P.visao_geral;
+    const custoTotal = vg.custo_combustivel + vg.custo_manutencao;
+    const kpis = [
+      { r: "Custo total em 2 anos", v: milhoes(custoTotal), s: `${num(100 * vg.custo_combustivel / custoTotal)}% combustível` },
+      { r: "Custo por km", v: reais(custoTotal / vg.km_total, 2), s: `${num(vg.km_total / 1e6, 1)} milhões de km rodados` },
+      { r: "Serviços dentro do SLA", v: num(vg.pct_dentro_sla, 1) + "%", s: `${num(vg.manutencoes)} manutenções`, alerta: true },
+      { r: "Atrasos por semana", v: num(P.simulacao.atrasos_semana_hoje), s: `${num(vg.atrasos)} no período`, alerta: true },
+    ];
+    document.getElementById("kpis").innerHTML = kpis.map(k =>
+      `<div class="kpi ${k.alerta ? "alerta" : ""}"><span>${k.r}</span><strong>${k.v}</strong><small>${k.s}</small></div>`
+    ).join("");
+
+    // 1. Custo mensal --------------------------------------------------------
+    const nomeMes = (m) => {
+      const [a, mm] = m.split("-");
+      return ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"][+mm - 1] + "/" + a.slice(2);
+    };
+    new Chart(document.getElementById("gCustoMensal"), {
+      type: "bar",
+      data: {
+        labels: P.custo_mensal.map(d => nomeMes(d.mes)),
+        datasets: [
+          { label: "Combustível", data: P.custo_mensal.map(d => d.combustivel / 1e3), backgroundColor: COR.azul },
+          { label: "Preventiva", data: P.custo_mensal.map(d => d.preventiva / 1e3), backgroundColor: COR.azulClaro },
+          { label: "Corretiva", data: P.custo_mensal.map(d => d.corretiva / 1e3), backgroundColor: COR.laranja },
+        ],
+      },
+      options: {
+        maintainAspectRatio: false,
+        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true } },
+        plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: R$ ${num(c.raw)} mil` } } },
+      },
+    });
+
+    new Chart(document.getElementById("gCategoria"), {
+      type: "bar",
+      data: {
+        labels: P.custo_por_km_categoria.map(d => d.categoria),
+        datasets: [
+          { label: "Combustível", data: P.custo_por_km_categoria.map(d => d.combustivel_por_km), backgroundColor: COR.azul },
+          { label: "Manutenção", data: P.custo_por_km_categoria.map(d => d.manutencao_por_km), backgroundColor: COR.laranja },
+        ],
+      },
+      options: {
+        maintainAspectRatio: false,
+        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true } },
+        plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: R$ ${num(c.raw, 2)}/km` } } },
+      },
+    });
+
+    // 2. SLA por oficina -------------------------------------------------------
+    document.getElementById("limite").textContent = num(P.limite_sla);
+    const sla = [...P.sla_fornecedor].sort((a, b) => b.pct_dentro_sla - a.pct_dentro_sla);
+    new Chart(document.getElementById("gSla"), {
+      type: "bar",
+      data: {
+        labels: sla.map(d => `${d.nome} (${d.cidade})`),
+        datasets: [{
+          data: sla.map(d => d.pct_dentro_sla),
+          backgroundColor: sla.map(d => d.pct_dentro_sla < P.limite_sla ? COR.laranja : COR.azul),
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        maintainAspectRatio: false,
+        scales: { x: { min: 0, max: 100, ticks: { callback: v => v + "%" } }, y: { grid: { display: false } } },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => {
+            const d = sla[c.dataIndex];
+            return [`${num(d.pct_dentro_sla, 1)}% no prazo`, `${num(d.servicos)} serviços, ${num(d.atrasos)} atrasos`,
+                    `preventiva média: ${reais(d.custo_medio_preventiva)}`];
+          } } },
+        },
+      },
+    });
+
+    new Chart(document.getElementById("gAtrasos"), {
+      type: "line",
+      data: {
+        labels: P.atrasos_semana.map(d => d.semana.split("-").reverse().slice(0, 2).join("/") + "/" + d.semana.slice(2, 4)),
+        datasets: [{
+          label: "Atrasos", data: P.atrasos_semana.map(d => d.atrasos),
+          borderColor: COR.laranja, backgroundColor: "rgba(224,122,31,0.12)", fill: true, pointRadius: 0, tension: 0.3,
+        }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        scales: { x: { ticks: { maxTicksLimit: 8 }, grid: { display: false } }, y: { beginAtZero: true } },
+        plugins: { legend: { display: false } },
+      },
+    });
+
+    const piores = P.sla_fornecedor.filter(d => d.pct_dentro_sla < P.limite_sla);
+    const servPiores = piores.reduce((s, d) => s + d.servicos, 0);
+    const atrasosPiores = piores.reduce((s, d) => s + d.atrasos, 0);
+    const precoPiores = piores.reduce((s, d) => s + d.custo_medio_preventiva, 0) / piores.length;
+    const bons = P.sla_fornecedor.filter(d => d.pct_dentro_sla >= P.limite_sla);
+    const precoBons = bons.reduce((s, d) => s + d.custo_medio_preventiva, 0) / bons.length;
+    document.getElementById("achadoSla").innerHTML =
+      `<strong>Achado principal:</strong> as ${piores.length} oficinas que mais atrasam são as mais baratas
+       (preventiva média de ${reais(precoPiores)}, contra ${reais(precoBons)} nas demais) e, por isso, recebem
+       <strong>${num(100 * servPiores / vg.manutencoes)}% dos serviços</strong>. Juntas, respondem por
+       <strong>${num(100 * atrasosPiores / vg.atrasos)}% de todos os atrasos</strong>.`;
+
+    // Simulação ----------------------------------------------------------------
+    const s = P.simulacao;
+    const cen = [
+      { t: "Mudar só as preventivas", d: s.por_tipo.preventiva, ok: true,
+        txt: "Compensa: corta cerca de um terço dos atrasos com aumento pequeno no custo de manutenção." },
+      { t: "Mudar também as corretivas", d: s.por_tipo.corretiva, ok: false,
+        txt: "Cada atraso evitado sai caro. Melhor renegociar com essas oficinas, com multa por SLA descumprido." },
+    ];
+    document.getElementById("cenarios").innerHTML = cen.map(c => `
+      <div class="cartao cenario">
+        <h3>${c.t} <span class="selo ${c.ok ? "sim" : "nao"}">${c.ok ? "recomendado" : "renegociar"}</span></h3>
+        <dl>
+          <dt>Atrasos evitados em 2 anos</dt><dd>${num(c.d.atrasos_evitados)} (−${num(c.d.reducao_atrasos_pct, 1)}%)</dd>
+          <dt>Dias de veículo parado evitados</dt><dd>${num(c.d.dias_parado_evitados)}</dd>
+          <dt>Custo extra em 2 anos</dt><dd>${reais(c.d.custo_extra_2_anos)}</dd>
+          <dt>Custo extra por mês</dt><dd>${reais(c.d.custo_extra_2_anos / 24)}</dd>
+          <dt>Custo por atraso evitado</dt><dd>${reais(c.d.custo_por_atraso_evitado)}</dd>
+        </dl>
+        <p>${c.txt}</p>
+      </div>`).join("");
+
+    // 3. Idade e renovação -----------------------------------------------------
+    const idade = P.custo_por_idade;
+    const primeiro = idade[0], ultimo = idade[idade.length - 1];
+    document.getElementById("subIdade").textContent =
+      `Um veículo de ${ultimo.idade_anos} anos custa ${num(ultimo.manutencao_por_km / primeiro.manutencao_por_km, 1)} vezes mais
+       por km em manutenção do que um de ${primeiro.idade_anos} ano, e passa por ${num(ultimo.corretivas_por_veiculo, 1)} corretivas
+       em dois anos, contra ${num(primeiro.corretivas_por_veiculo, 1)}.`;
+    new Chart(document.getElementById("gIdade"), {
+      type: "bar",
+      data: {
+        labels: idade.map(d => d.idade_anos + (d.idade_anos === 1 ? " ano" : " anos")),
+        datasets: [{ data: idade.map(d => d.manutencao_por_km),
+                     backgroundColor: idade.map(d => d.idade_anos >= 7 ? COR.laranja : COR.azul) }],
+      },
+      options: {
+        maintainAspectRatio: false,
+        scales: { x: { grid: { display: false } } },
+        plugins: { legend: { display: false },
+                   tooltip: { callbacks: { label: c => `R$ ${num(c.raw, 2)}/km · ${idade[c.dataIndex].veiculos} veículos` } } },
+      },
+    });
+
+    const ren = P.veiculos_renovacao;
+    document.getElementById("tRenovacao").innerHTML =
+      `<thead><tr><th>Placa</th><th>Modelo</th><th class="num">Ano</th><th class="num">Corretivas</th>
+       <th class="num">Manutenção 2 anos</th><th class="num">x média</th></tr></thead><tbody>` +
+      ren.map(r => `<tr><td>${r.placa}</td><td>${r.modelo}</td><td class="num">${r.ano_fabricacao}</td>
+        <td class="num">${r.corretivas}</td><td class="num">${reais(r.manutencao_2_anos)}</td>
+        <td class="num">${num(r.vezes_a_media, 1)}x</td></tr>`).join("") + "</tbody>";
+
+    // 4. Clientes ----------------------------------------------------------------
+    document.getElementById("tClientes").innerHTML =
+      `<thead><tr><th>Cliente</th><th>Segmento</th><th class="num">Veículos</th><th class="num">km/mês por veículo</th>
+       <th class="num">Custo por km</th><th class="num">Atrasos</th></tr></thead><tbody>` +
+      P.custo_por_cliente.map(c => `<tr><td>${c.cliente}</td><td>${c.segmento}</td><td class="num">${c.veiculos}</td>
+        <td class="num">${num(c.km_mes_por_veiculo)}</td><td class="num">${reais(c.custo_por_km, 3)}</td>
+        <td class="num">${num(c.atrasos)}</td></tr>`).join("") + "</tbody>";
+
+    // Recomendações --------------------------------------------------------------
+    const totalRen = ren.reduce((a, r) => a + r.manutencao_2_anos, 0);
+    document.getElementById("recomendacoes").innerHTML = [
+      `<strong>Levar as preventivas para as oficinas mais pontuais.</strong> Corta ${num(s.por_tipo.preventiva.reducao_atrasos_pct)}% dos atrasos
+       por cerca de ${reais(s.por_tipo.preventiva.custo_extra_2_anos / 24)} a mais por mês.`,
+      `<strong>Renegociar o contrato das ${piores.length} oficinas que mais atrasam,</strong> com multa por SLA descumprido, em vez de trocá-las nas corretivas.`,
+      `<strong>Planejar a renovação de ${ren.length} veículos</strong> (${num(100 * ren.length / vg.veiculos, 1)}% da frota) que consumiram
+       ${milhoes(totalRen)} em manutenção, começando pelos fabricados em 2017 e 2018.`,
+      `<strong>Revisar o preço dos contratos de baixa quilometragem,</strong> que têm o maior custo por km.`,
+    ].map(t => `<li>${t}</li>`).join("");
+  </script>
+</body>
+</html>
