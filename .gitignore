@@ -1,0 +1,6 @@
+frota.db
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+dados/*.csv
+resultados/
